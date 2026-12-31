@@ -118,7 +118,7 @@ td.a{white-space:nowrap}td button{min-height:44px;padding:4px 10px;font-size:14p
   <p class="hint" id="addMsg" role="status"></p>
  </div>
  <div class="lim"><label for="look">Ignore sales older than (days)</label><input id="look" type="number" min="1" max="3650" inputmode="numeric"></div><p id="status2" class="hint" style="margin-bottom:8px"></p><p id="shown" style="margin-bottom:4px"></p><p class="hint" id="cover" style="margin-bottom:8px"></p><div id="sales"></div></section>
-<section class="sec" id="secWatch"><div class="row"><h2>Watchlist</h2><span class="hint" id="total"></span></div><div id="port"><p class="hint">Loading your watchlist…</p></div></section>
+<section class="sec" id="secWatch"><div class="row"><h2>Watchlist</h2><span class="hint" id="total"></span></div><p class="hint" id="watchMsg" role="status" hidden></p><div id="port"><p class="hint">Loading your watchlist…</p></div></section>
 </main></div>
 <style>
 #saveRow{padding:6px 4px 0}.lim{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:12px}.lim label{margin:0}.lim input{width:92px!important;flex:none}
@@ -271,9 +271,9 @@ function render(){R=calc(S);const r=S.region,l=R.on[0];
 let undoFn=null;const keep=()=>{prev=JSON.stringify(S);undoFn=null};
 function toast(m,undo=true){$('toast').firstChild.textContent=m;$('undo').hidden=!undo;$('toast').hidden=false;clearTimeout(toastT);toastT=setTimeout(()=>$('toast').hidden=true,7000)}
 function target(){const n=S.name.trim();if(S.sample||(n&&norm(n)!==S.key)){stash();Object.assign(S,{id:null,auto:true,sales:[],sample:false,guide:null,looked:{},hist:[],key:norm(n),label:n||'Unnamed card'})}}
-function add(list){keep();target();const seen=new Set(S.sales.map(s=>[s.date,s.price,s.region,s.url||norm(s.title||'')].join('|')));let n=0;
- for(const s of list){const k=[s.date,s.price,S.region,s.url||norm(s.title||'')].join('|');if((seen.has(k)||s.url&&S.sales.some(o=>o.url===s.url&&o.region===S.region&&(s.once||Math.abs(dn(o.date)-dn(s.date))<=1)))&&!s.manual)continue;seen.add(k);S.sales.push({id:uid(),date:s.date,price:s.price,region:S.region,grade:S.grade,platform:String(s.platform||'').slice(0,40),title:String(s.title||'').slice(0,200),url:s.url||'',...(s.kind?{kind:s.kind}:{})});n++}
- render();return n}
+function put(c,list){const id=s=>[s.date,s.price,c.region,s.url||norm(s.title||'')].join('|'),seen=new Set(c.sales.map(s=>[s.date,s.price,s.region,s.url||norm(s.title||'')].join('|')));let n=0;
+ for(const s of list){const k=id(s);if((seen.has(k)||s.url&&c.sales.some(o=>o.url===s.url&&o.region===c.region&&(s.once||Math.abs(dn(o.date)-dn(s.date))<=1)))&&!s.manual)continue;seen.add(k);c.sales.push({id:uid(),date:s.date,price:s.price,region:c.region,grade:c.grade,platform:String(s.platform||'').slice(0,40),title:String(s.title||'').slice(0,200),url:s.url||'',...(s.kind?{kind:s.kind}:{})});n++}return n}
+function add(list){keep();target();const n=put(S,list);render();return n}
 function toDate(v){v=String(v||'').trim();let m;const mk=(y,a,b)=>{const d=new Date(y,a-1,b);return d.getMonth()===a-1&&d.getDate()===+b?iso(d):null};
  if(m=v.match(/^(\d{4})[-/.](\d{1,2})[-/.](\d{1,2})/))return mk(+m[1],+m[2],+m[3]);
  if(m=v.match(/^(\d{1,2})[-/.](\d{1,2})[-/.](\d{2,4})/)){const y=+m[3]<100?2000+ +m[3]:+m[3];return S.region==='UK'?mk(y,+m[2],+m[1]):mk(y,+m[1],+m[2])}
@@ -300,23 +300,26 @@ function done(n,x=''){$('addMsg').textContent=`${n} sale${n===1?'':'s'} added.${
 const SITE={US:'ebay.com',UK:'ebay.co.uk'};let mcp=null,busy=false;
 const mcpFail=e=>({server_not_connected:'CompSniper is not connected. Reconnect it in Claude under Customize, Connectors.',needs_reauth:'CompSniper needs you to sign in again, in Claude under Customize, Connectors.',approval_required:'The lookup was not approved, so nothing was searched.',consent_required:'This page needs your permission to use CompSniper.',not_granted:'This page needs your permission to use CompSniper.',rate_limited:'Too many lookups at once. Wait a minute and try again.'})[e?.code]||'CompSniper could not finish that lookup'+(e?.code==='tool_error'&&e.message?': '+String(e.message).slice(0,160):'.')+' Try again, or add sales yourself.'+(e?.code?` (Code: ${e.code})`:'');
 const back=d=>dayIso(today()-d);
+const listings=(items,hist,region,kind)=>clean((hist?items.filter(i=>i.soldPrice?.currency===CUR[region]).map(i=>({date:i.soldDate||i.lastSoldDate,price:i.soldPrice.amount,title:i.title,url:i.itemUrl})):items.filter(i=>i.currency===CUR[region]).map(i=>({date:i.soldDate,price:i.soldPrice,title:i.title,url:i.url}))).map(i=>({...i,platform:'eBay',kind,once:hist,url:/^https:\/\/www\.ebay\./.test(i.url||'')?i.url.split('?')[0]:''})));
+// how far back this card's sales now go
+function reach({was,older,hist,next,items,start,kw}){const dates=items.map(i=>i.soldDate||i.lastSoldDate).filter(Boolean).sort(),low=dates[Math.floor(dates.length*.03)];
+ let oldest=hist?(next&&low?low:start):next&&low?low:back(90),page=hist?null:next?(older?was.page:1)+1:null;
+ // a refresh joins up with the earlier lookup only if it reaches back to that day; otherwise there is a gap
+ if(was&&(older||oldest<=was.on)&&was.oldest<=oldest){oldest=was.oldest;if(!older)page=was.page??null}
+ return{q:kw,on:older?was.on:iso(new Date()),oldest,page,more:oldest>back(1094)}}
+const recent=(kw,region,kind,page)=>({keyword:kw,ebaySite:SITE[region],count:240,outputMode:'compact',sortOrder:'endedRecently',relevance:true,exactMatch:true,page,...(kind==='any'?{}:{conditionId:kind==='raw'?4000:2750})});
 async function comps(older,force){const st=$('status'),n=S.name.trim(),q={region:S.region,grade:S.grade},kind=kindOf(q.grade),ck=q.region+'|'+kind,same=!S.sample&&S.key===norm(n),kw=kind==='raw'||kind==='any'?n:n+' '+q.grade,prior=same?S.looked?.[ck]:null,was=prior?.q===kw?prior:null;
  if(!was)older=false;$('again').hidden=true;
  if(!older&&!force&&was){const age=today()-dn(was.on),k=keepDays(S);if(age<k){render();st.textContent=age<1?'Value updated from the sales looked up today. No request used.':`Value updated from the ${nice(dn(was.on))} lookup. No request used, since this card sells slowly enough to wait until ${nice(dn(was.on)+k)}.`;$('again').hidden=age<1;if(R.rows.length)tab('sales',true);return}}
  if(busy)return;busy=true;$('go').disabled=$('older').disabled=$('again').disabled=true;st.textContent=`Looking up sold listings for ${n}…`;
  // Recent sales come in pages of 240 covering about 90 days. The date filter there only trims the page fetched, so going back means the next page, then the history search.
  const hist=older&&!was.page,cond=kind==='any'?null:kind==='raw'?4000:2750,start=back(Math.min(1094,Math.max(S.look,today()-dn(was?.oldest||iso(new Date()))+30)));
- try{const a=hist?{keyword:kw,ebaySite:SITE[q.region],startDate:start,endDate:was.oldest,limit:50,sort:'lastSoldDescending',relevance:true,singleUnitOnly:true}:{keyword:kw,ebaySite:SITE[q.region],count:240,outputMode:'compact',sortOrder:'endedRecently',relevance:true,exactMatch:true,page:older?was.page:1};
-  if(cond)a.conditionId=hist?String(cond):cond;
+ try{const a=hist?{keyword:kw,ebaySite:SITE[q.region],startDate:start,endDate:was.oldest,limit:50,sort:'lastSoldDescending',relevance:true,singleUnitOnly:true}:recent(kw,q.region,kind,older?was.page:1);
+  if(hist&&cond)a.conditionId=String(cond);
   const res=await mcp.callTool('CompSniper',hist?'get_sold_history':'search_sold_comps',a);let d=res.payload;if(typeof d==='string')d=JSON.parse(d);const items=hist?d?.results:d?.items;if(!Array.isArray(items))throw{code:'shape'};
   const left=d.usage?.remaining,tail=Number.isFinite(left)?` ${left} requests left this month.`:'';
   if(S.region!==q.region||kindOf(S.grade)!==kind||norm(S.name)!==norm(n)){st.textContent='The card changed during the lookup, so those results were dropped. Calculate again.'+tail;return}
-  const l=clean((hist?items.filter(i=>i.soldPrice?.currency===CUR[q.region]).map(i=>({date:i.soldDate||i.lastSoldDate,price:i.soldPrice.amount,title:i.title,url:i.itemUrl})):items.filter(i=>i.currency===CUR[q.region]).map(i=>({date:i.soldDate,price:i.soldPrice,title:i.title,url:i.url}))).map(i=>({...i,platform:'eBay',kind,once:hist,url:/^https:\/\/www\.ebay\./.test(i.url||'')?i.url.split('?')[0]:''})));
-  const next=!!d.hasNextPage,k=add(l),dates=items.map(i=>i.soldDate||i.lastSoldDate).filter(Boolean).sort(),low=dates[Math.floor(dates.length*.03)];
-  let oldest=hist?(next&&low?low:start):next&&low?low:back(90),page=hist?null:next?(older?was.page:1)+1:null;
-  // a refresh joins up with the earlier lookup only if it reaches back to that day; otherwise there is a gap
-  if(was&&(older||oldest<=was.on)&&was.oldest<=oldest){oldest=was.oldest;if(!older)page=was.page??null}
-  (S.looked||={})[ck]={q:kw,on:older?was.on:iso(new Date()),oldest,page,more:oldest>back(1094)};render();track();
+  const l=listings(items,hist,q.region,kind),k=add(l);(S.looked||={})[ck]=reach({was,older,hist,next:!!d.hasNextPage,items,start,kw});const oldest=S.looked[ck].oldest;render();track();
   st.textContent=(k?`Added ${k} eBay sale${k>1?'s':''}. Looked back to ${nice(dn(oldest))}.`:l.length?'No new sales since your last lookup.':older?`No older sales found, back to ${nice(dn(oldest))}.`:'No eBay sales in the last 90 days matched. Try just the name and number, or tap Get older sales on the Sales page.')+tail;if(k)toast(`${k} sale${k>1?'s':''} added.${tail}`);if(!older&&R.rows.length)tab('sales',true)}
  catch(e){st.textContent=mcpFail(e)}finally{busy=false;$('go').disabled=$('older').disabled=$('again').disabled=false}}
 
@@ -359,6 +362,24 @@ async function save(){if(!col||!R.v||S.sample)return;const old=watched(),now={d:
 // New eBay sales reach every watched condition they cover, so the watchlist stays current without another tap.
 async function track(){if(!col||S.sample)return;const kind=kindOf(S.grade),others=cards.filter(c=>c.key===S.key&&c.region===S.region&&c.grade!==S.grade&&kindOf(c.grade)===kind),x=JSON.parse(JSON.stringify({sales:S.sales,looked:S.looked}));
  if(watched())await save();for(const c of others)await col.doc(c.id).set({...JSON.parse(JSON.stringify(c)),...x}).catch(()=>{})}
+
+/* ---------- daily refresh: the first time the app is opened each day, look up every watched card once ---------- */
+const RESERVE=10;let dailyOn=false,dailyTry=0;
+const stale=()=>cards.filter(c=>SITE[c.region]&&(covOf(c)?.on||'')<iso(new Date())).sort((a,b)=>(covOf(a)?.on||'').localeCompare(covOf(b)?.on||''));
+async function daily(){const day=iso(new Date()),say=t=>{$('watchMsg').textContent=t;$('watchMsg').hidden=!t};let stop='';try{stop=localStorage.getItem('valuator-daily-stop')}catch{}
+ // the 10-minute pause stops a failing connection from being tried over and over
+ if(dailyOn||!col||stop===day||Date.now()-dailyTry<6e5||!stale().length)return;dailyOn=true;dailyTry=Date.now();let left=null,done=0,note='';const jobs=new Set(stale().map(c=>[c.key,c.region,kindOf(c.grade)].join('|'))),total=jobs.size;
+ try{if(!await link())throw{code:'server_not_connected'};
+  for(let c;(c=stale().find(x=>jobs.has([x.key,x.region,kindOf(x.grade)].join('|'))));){const kind=kindOf(c.grade),job=[c.key,c.region,kind].join('|');jobs.delete(job);say(`Updating ${done+1} of ${total}…`);
+   const kw=kind==='raw'||kind==='any'?c.label:c.label+' '+c.grade,res=await mcp.callTool('CompSniper','search_sold_comps',recent(kw,c.region,kind,1));let d=res.payload;if(typeof d==='string')d=JSON.parse(d);if(!Array.isArray(d?.items))throw{code:'shape'};
+   const l=listings(d.items,false,c.region,kind),ck=c.region+'|'+kind,fresh=t=>{const w=t.looked?.[ck];put(t,l);(t.looked||={})[ck]=reach({was:w?.q===kw?w:null,older:false,hist:false,next:!!d.hasNextPage,items:d.items,kw})};
+   for(const o of cards.filter(x=>x.key===c.key&&x.region===c.region&&kindOf(x.grade)===kind)){const n=JSON.parse(JSON.stringify(o));fresh(n);const v=calc(n).v;if(v)n.hist=[...(n.hist||[]).filter(h=>!(h.d===day&&h.r===n.region)),{d:day,v:Math.round(v*100)/100,r:n.region}].slice(-400);await col.doc(n.id).set(n)}
+   if(!S.sample&&S.key===c.key&&S.region===c.region){fresh(S);render()}
+   done++;if(Number.isFinite(d.usage?.remaining))left=d.usage.remaining;
+   if(left!==null&&left<=RESERVE&&jobs.size){try{localStorage.setItem('valuator-daily-stop',day)}catch{}note=` Stopped there to keep your last ${left} requests for your own lookups.`;break}}
+  say(`Updated ${done===total?'today':done+' of '+total+' today'}.${left===null?'':` ${left} requests left this month.`}${note}`)}
+ catch(e){say((done?`Updated ${done} of ${total}. `:'')+mcpFail(e))}finally{dailyOn=false}}
+document.addEventListener('visibilitychange',()=>{if(!document.hidden)daily()});
 
 /* ---------- recent searches: the last 5 cards with their sales, in this browser only, so going back costs no request ---------- */
 const RK='valuator-recent',RD='valuator-card:',recs=()=>{try{const a=JSON.parse(localStorage.getItem(RK));return Array.isArray(a)?a:[]}catch{return[]}};let cur=-1;
@@ -452,6 +473,6 @@ const ro=new ResizeObserver(draw);ro.observe($('chart'));
  const [d,u]=await Promise.all([use('db'),use('user')]);db=d;let id=null;try{id=u&&await u.id()}catch{}
  if(!db||!id){port();return}
  col=db.collection('data/users/'+id);render();const t=setTimeout(()=>{if(!cards.length)$('port').innerHTML='<p class="hint">Your watchlist is taking a while to load.</p>'},10000);
- col.onSnapshot(s=>{clearTimeout(t);cards=s.docs.map(x=>({...JSON.parse(JSON.stringify(x.data())),id:x.id})).filter(valid).sort((a,b)=>a.label.localeCompare(b.label));port();render()},()=>{clearTimeout(t);$('port').innerHTML='<p class="hint">Your watchlist could not be loaded. Reopen the page to try again.</p>'})})();
+ col.onSnapshot(s=>{clearTimeout(t);cards=s.docs.map(x=>({...JSON.parse(JSON.stringify(x.data())),id:x.id})).filter(valid).sort((a,b)=>a.label.localeCompare(b.label));port();render();daily()},()=>{clearTimeout(t);$('port').innerHTML='<p class="hint">Your watchlist could not be loaded. Reopen the page to try again.</p>'})})();
 }
 </script></body></html>
