@@ -364,9 +364,11 @@ async function track(){if(!col||S.sample)return;const kind=kindOf(S.grade),other
  if(watched())await save();for(const c of others)await col.doc(c.id).set({...JSON.parse(JSON.stringify(c)),...x}).catch(()=>{})}
 
 /* ---------- daily refresh: the first time the app is opened each day, look up every watched card once ---------- */
+// Off for now. Set to true to turn the daily refresh back on.
+const DAILY_REFRESH=false;
 const RESERVE=10;let dailyOn=false,dailyTry=0;
 const stale=()=>cards.filter(c=>SITE[c.region]&&(covOf(c)?.on||'')<iso(new Date())).sort((a,b)=>(covOf(a)?.on||'').localeCompare(covOf(b)?.on||''));
-async function daily(){const day=iso(new Date()),say=t=>{$('watchMsg').textContent=t;$('watchMsg').hidden=!t};let stop='';try{stop=localStorage.getItem('valuator-daily-stop')}catch{}
+async function daily(){if(!DAILY_REFRESH)return;const day=iso(new Date()),say=t=>{$('watchMsg').textContent=t;$('watchMsg').hidden=!t};let stop='';try{stop=localStorage.getItem('valuator-daily-stop')}catch{}
  // the 10-minute pause stops a failing connection from being tried over and over
  if(dailyOn||!col||stop===day||Date.now()-dailyTry<6e5||!stale().length)return;dailyOn=true;dailyTry=Date.now();let left=null,done=0,note='';const jobs=new Set(stale().map(c=>[c.key,c.region,kindOf(c.grade)].join('|'))),total=jobs.size;
  try{if(!await link())throw{code:'server_not_connected'};
