@@ -97,6 +97,7 @@ window.claude={use:async n=>n==='mcp'?mcp:n==='db'?db:n==='user'?{id:async()=>'m
  <svg id="chart" role="img" aria-label="Sale prices over the velocity period with the estimated value line. The same sales are in the table below."></svg><div id="tip" hidden></div></div>
  <div class="facts" id="facts"></div>
  <p class="hint" id="note" style="padding:0 8px 8px"></p>
+ <button type="button" id="fill" hidden>Get older sales (1 request)</button>
 </section>
 
 <style>
@@ -121,7 +122,7 @@ td.a{white-space:nowrap}td button{min-height:44px;padding:4px 10px;font-size:14p
 <section class="sec" id="secWatch"><div class="row"><h2>Watchlist</h2><span class="hint" id="total"></span></div><p class="hint" id="watchMsg" role="status" hidden></p><div id="port"><p class="hint">Loading your watchlist…</p></div></section>
 </main></div>
 <style>
-#saveRow{padding:6px 4px 0}.lim{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:12px}.lim label{margin:0}.lim input{width:92px!important;flex:none}
+#saveRow{padding:6px 4px 0}#fill{margin:4px 8px 10px;width:calc(100% - 16px)}.lim{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:12px}.lim label{margin:0}.lim input{width:92px!important;flex:none}
 .vel{padding:16px 8px 4px}.vel label{margin:0 0 2px}
 #vel{-webkit-appearance:none;appearance:none;display:block;width:calc(100% - 32px);height:44px;margin:0 16px;padding:0;background:none;border:0;cursor:pointer;touch-action:pan-y}
 #vel::-webkit-slider-runnable-track{height:8px;border-radius:99px;background:#ffffff2e;box-shadow:inset 0 1px 2px #0008}
@@ -228,7 +229,7 @@ function draw(){const svg=$('chart'),W=svg.clientWidth,H=svg.clientHeight;if(!W|
  // The chart, list and value all use the same sales: those inside the velocity's period.
  const c=S,span=Math.min(c.look,c.half),rows=R.rows.filter(r=>r.w>0&&r.age<=c.look);
  if(!rows.length){pts=[];svg.innerHTML=`<text x="${W/2}" y="${H/2}" text-anchor="middle" style="font-size:16px">No sales in the last ${span===c.half?HL[c.half].replace(/^1 /,''):span+' days'}</text>`;return}
- const first=Math.min(R.T-7,...rows.map(r=>r.n)),line=[];for(let d=R.cv?Math.max(first,dn(R.cv.oldest)):first,st=Math.max(1,Math.ceil((R.T-first)/400));d<=R.T;d+=st){const q=at(R.rows,c,d,d===R.T);if(q)line.push([d,q.v])}
+ const first=R.T-span,line=[];for(let d=R.cv?Math.max(first,dn(R.cv.oldest)):first,st=Math.max(1,Math.ceil((R.T-first)/400));d<=R.T;d+=st){const q=at(R.rows,c,d,d===R.T);if(q)line.push([d,q.v])}
  if(line.length&&line.at(-1)[0]!==R.T&&R.v)line.push([R.T,R.v]);
  const ps=[...rows.map(r=>r.price),...line.map(l=>l[1])];let lo=Math.min(...ps),hi=Math.max(...ps);const pad=(hi-lo||hi*.2)*.1;lo=Math.max(0,lo-pad);hi+=pad;
  const raw=(hi-lo)/4,p10=10**Math.floor(Math.log10(raw)),step=[1,2,2.5,5,10].map(x=>x*p10).find(x=>x>=raw);
@@ -263,7 +264,7 @@ function render(){R=calc(S);const r=S.region,l=R.on[0];
  if(!R.on.length&&R.rows.some(x=>!x.bad))n.textContent=`No ${gname(S.grade)} sales in the ${S.half<=S.look?'last '+HL[S.half].replace(/^1 /,''):'last '+S.look+' days'}. Slide to a longer velocity to see a value.`;
  else if(!S.sample&&R.rows.length&&!R.on.length&&R.cv)n.textContent=`${R.rows.length} sale${R.rows.length===1?'':'s'} found, but none ${isRaw(S.grade)?'say they are':'match'} ${gname(S.grade)}. Try another condition, or count some yourself in the list below.`;
  if(!S.sample&&S.key&&!R.on.length&&!R.cv&&SITE[r])n.textContent=`Go to Home and tap Calculate value to look up ${isRaw(S.grade)?'raw':S.grade} sales.`;
- const cv=R.cv;const room=!!cv?.more&&R.T-dn(cv.oldest)<S.look;$('older').hidden=!room||R.enough;$('cover').textContent=cv&&!S.sample&&R.rows.length?`eBay sales looked up back to ${nice(dn(cv.oldest))}. Prices leave out shipping.`+(room&&R.enough?` That is enough for ${hl(S.half)}, so no more requests are needed.`:''):'';
+ const cv=R.cv;const room=!!cv?.more&&R.T-dn(cv.oldest)<S.look;$('fill').hidden=!gap();if(gap())n.append(`${n.textContent?' ':''}Sales are loaded back to ${nice(dn(cv.oldest))} only, which is less than this velocity's period.`);$('older').hidden=!room||R.enough;$('cover').textContent=cv&&!S.sample&&R.rows.length?`eBay sales looked up back to ${nice(dn(cv.oldest))}. Prices leave out shipping.`+(room&&R.enough?` That is enough for ${hl(S.half)}, so no more requests are needed.`:''):'';
  
  if(g&&g.region===r&&g.grade===S.grade){n.append(` For comparison, a published guide price is ${money(g.price,r)} (`);const a=document.createElement('a');a.href=g.url;a.target='_blank';a.rel='noopener';a.textContent=g.source||'source';a.style.color='var(--ink)';n.append(a,'). It is not part of the calculation.')}
  const span=Math.min(S.look,S.half),term=span===S.half?HL[span].replace(/^1 /,''):span+' days',vis=R.rows.filter(x=>x.w>0&&x.age<=S.look),sh=all?vis:vis.slice(0,12);
@@ -316,17 +317,17 @@ const recent=(kw,region,kind,page)=>({keyword:kw,ebaySite:SITE[region],count:240
 async function comps(older,force){const st=$('status'),n=S.name.trim(),q={region:S.region,grade:S.grade},kind=kindOf(q.grade),ck=q.region+'|'+kind,same=!S.sample&&S.key===norm(n),kw=kind==='raw'||kind==='any'?n:n+' '+q.grade,prior=same?S.looked?.[ck]:null,was=prior?.q===kw?prior:null;
  if(!was)older=false;$('again').hidden=true;
  if(!older&&!force&&was){const age=today()-dn(was.on),k=keepDays(S);if(age<k){render();st.textContent=age<1?'Value updated from the sales looked up today. No request used.':`Value updated from the ${nice(dn(was.on))} lookup. No request used, since this card sells slowly enough to wait until ${nice(dn(was.on)+k)}.`;$('again').hidden=age<1;if(R.rows.length)tab('sales',true);return}}
- if(busy)return;busy=true;$('go').disabled=$('older').disabled=$('again').disabled=true;st.textContent=`Looking up sold listings for ${n}…`;
+ if(busy)return;busy=true;$('go').disabled=$('older').disabled=$('fill').disabled=$('again').disabled=true;st.textContent=older?`Loading older sales for ${n}…`:`Looking up sold listings for ${n}…`;
  // Recent sales come in pages of 240 covering about 90 days. The date filter there only trims the page fetched, so going back means the next page, then the history search.
  const hist=older&&!was.page,cond=kind==='any'?null:kind==='raw'?4000:2750,start=back(Math.min(1094,Math.max(S.look,today()-dn(was?.oldest||iso(new Date()))+30)));
  try{const a=hist?{keyword:kw,ebaySite:SITE[q.region],startDate:start,endDate:was.oldest,limit:50,sort:'lastSoldDescending',relevance:true,singleUnitOnly:true}:recent(kw,q.region,kind,older?was.page:1);
   if(hist&&cond)a.conditionId=String(cond);
   const res=await mcp.callTool('CompSniper',hist?'get_sold_history':'search_sold_comps',a);let d=res.payload;if(typeof d==='string')d=JSON.parse(d);const items=hist?d?.results:d?.items;if(!Array.isArray(items))throw{code:'shape'};
-  const left=d.usage?.remaining,tail=Number.isFinite(left)?` ${left} requests left this month.`:'';
+  const left=d.usage?.remaining;if(Number.isFinite(left))leftNow=left;const tail=Number.isFinite(left)?` ${left} requests left this month.`:'';
   if(S.region!==q.region||kindOf(S.grade)!==kind||norm(S.name)!==norm(n)){st.textContent='The card changed during the lookup, so those results were dropped. Calculate again.'+tail;return}
   const l=listings(items,hist,q.region,kind),k=add(l);(S.looked||={})[ck]=reach({was,older,hist,next:!!d.hasNextPage,items,start,kw});const oldest=S.looked[ck].oldest;render();track();
   st.textContent=(k?`Added ${k} eBay sale${k>1?'s':''}. Looked back to ${nice(dn(oldest))}.`:l.length?'No new sales since your last lookup.':older?`No older sales found, back to ${nice(dn(oldest))}.`:'No eBay sales in the last 90 days matched. Try just the name and number, or tap Get older sales on the Sales page.')+tail;if(k)toast(`${k} sale${k>1?'s':''} added.${tail}`);if(!older&&R.rows.length)tab('sales',true)}
- catch(e){st.textContent=mcpFail(e)}finally{busy=false;$('go').disabled=$('older').disabled=$('again').disabled=false}}
+ catch(e){st.textContent=mcpFail(e)}finally{busy=false;$('go').disabled=$('older').disabled=$('fill').disabled=$('again').disabled=false}}
 
 // The connection can arrive late, for example just after the page opens or after the camera closes, so wait for it before giving up.
 let linking=null;
@@ -338,10 +339,14 @@ async function whyNot(){if(!window.claude?.use)return'This page was opened outsi
  if(own===false)return'You are signed in to Claude with a different account from the one that owns this app, and CompSniper only works for the owner. Switch accounts, then try again. (Code: not owner)';
  if(own===true)return'You are signed in as the owner, but this screen is not letting the app use connectors. Tap Reconnect, or open the app at claude.ai in Safari. (Code: owner, no connectors)';
  return'Claude could not confirm who is signed in, so CompSniper is blocked. Sign in to Claude, then tap Reconnect. (Code: signed out)'}
+// A lookup brings in about 90 days. When the card's velocity needs a longer period, fetch the rest straight away: at most 2 more requests, and none from the last 10.
+const gap=()=>{const c=R?.cv;return!!c?.more&&!S.sample&&R.T-dn(c.oldest)<S.half&&R.T-dn(c.oldest)<S.look};
+let leftNow=null;
+async function fill(){for(let k=0;k<2&&gap()&&!busy&&(leftNow===null||leftNow>10);k++){const key=S.key,was=R.cv.oldest;await comps(true);if(S.key!==key||!R.cv||R.cv.oldest===was)break}}
 async function search(e){e?.preventDefault();const st=$('status');if(ctl){ctl.abort();return}
  const n=S.name.trim();if(!n){if(S.sample){st.textContent='Type a card name and number to value a real card.';$('name').focus();return}render();st.textContent='Value updated from the sales you have.';return}
  S.auto=true;/* a moved slider lasts only until the next lookup, condition change or card */if(!busy)bump(n);$('redo').hidden=true;
- if(SITE[S.region]){if(!mcp){st.textContent='Connecting to CompSniper…';$('go').disabled=true;await link();$('go').disabled=false}if(mcp)return comps(false)}
+ if(SITE[S.region]){if(!mcp){st.textContent='Connecting to CompSniper…';$('go').disabled=true;await link();$('go').disabled=false}if(mcp){await comps(false);return fill()}}
  let can=false;try{can=!!sampler&&!!(await sampler.limits()).webSearch}catch{}
  if(!can){if(norm(n)!==S.key){keep();target();render()}st.textContent=await whyNot();$('redo').hidden=false;return}
  const q={region:S.region,grade:S.grade};ctl=new AbortController();const mine=ctl;$('go').textContent='Stop searching';st.textContent=`${S.region==='JP'?'CompSniper has no Japanese marketplace, so Claude is searching the web':'CompSniper is not available, so Claude is searching the web'} for ${n}. This can take a minute or two.`;
@@ -454,7 +459,7 @@ $('look').oninput=e=>{const v=Math.round(+e.target.value);if(v>=1&&v<=3650){S.lo
 // sliding back to the card's own velocity hands the choice back to the app
 function slide(k){const h=STEPS[k];if(h===S.half)return;S.lookSet=false;S.auto=h===autoHalf(speed(S));S.half=h;/* long periods need a year of sales; shorter ones go back to the person's own limit */S.lookBase??=S.look;S.look=Math.max(S.lookBase,S.half>=180?365:1);render()}
 $('vel').oninput=e=>slide(+e.target.value);$('ticks').onclick=e=>{const t=e.target.closest('span');if(t)slide(+t.dataset.k)};
-$('addBtn').onclick=()=>open_($('add').hidden);$('again').onclick=()=>{S.auto=true;comps(false,true)};for(const k of['name','grade'])$(k).addEventListener('input',()=>$('again').hidden=true);$('redo').onclick=()=>{try{localStorage.setItem('valuator',JSON.stringify(S));localStorage.setItem('valuator-run',Date.now())}catch{}location.reload()};
+$('addBtn').onclick=()=>open_($('add').hidden);$('again').onclick=async()=>{S.auto=true;await comps(false,true);fill()};$('fill').onclick=async()=>{if(await link()){await comps(true);fill()}else $('status').textContent=mcpFail({code:'server_not_connected'})};for(const k of['name','grade'])$(k).addEventListener('input',()=>$('again').hidden=true);$('redo').onclick=()=>{try{localStorage.setItem('valuator',JSON.stringify(S));localStorage.setItem('valuator-run',Date.now())}catch{}location.reload()};
 $('older').onclick=async()=>{if(await link())comps(true);else $('status').textContent=mcpFail({code:'server_not_connected'})};$('readBtn').onclick=()=>read($('paste').value);
 $('file').onchange=async e=>{const f=e.target.files[0];e.target.value='';if(f)read(await f.text())};
 $('man').onsubmit=e=>{e.preventDefault();const p=toPrice($('mPrice').value);if(!$('mDate').value||!p)return;add([{date:$('mDate').value,price:p,platform:$('mPlat').value,title:$('mTitle').value,manual:true}]);$('mPrice').value='';$('mTitle').value='';$('addMsg').textContent='1 sale added.';toast('1 sale added')};
