@@ -60,9 +60,8 @@ const photo=async()=>{throw{code:'not_granted'}};photo.limits=async()=>({images:
 photo.json=async(_,o)=>{if(!o?.images)throw{code:'upstream_error'};let body;try{body=await shrink(o.images[0])}catch{throw{code:'image_rejected'}}const r=await api('/api/photo',{method:'POST',body,signal:o.signal});if(r.status===429)throw{code:'rate_limited'};if(!r.ok)throw{code:'upstream_error'};return r.json()};
 const KEY='valuator-watchlist';let subs=[];const load=()=>{try{return JSON.parse(localStorage.getItem(KEY))||{}}catch{return{}}},put=o=>{localStorage.setItem(KEY,JSON.stringify(o));subs.forEach(f=>f(snap()))},snap=()=>({docs:Object.entries(load()).map(([id,d])=>({id,data:()=>d}))});
 const db={collection:()=>({doc:id=>({set:async d=>{const o=load();o[id]=d;put(o)},delete:async()=>{const o=load();delete o[id];put(o)}}),onSnapshot:f=>{subs.push(f);f(snap())}})};
-const downloads={save:async({filename,data})=>{const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([data],{type:'text/csv'}));a.download=filename;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),5e3)}};
 const status=(async()=>{const r=await api('/api/status');return r.ok?r.json():{}})().catch(()=>({}));
-window.claude={use:async n=>n==='mcp'?mcp:n==='db'?db:n==='downloads'?downloads:n==='user'?{id:async()=>'me',isOwner:async()=>true}:n==='sample'?((await status).photo?photo:null):null};
+window.claude={use:async n=>n==='mcp'?mcp:n==='db'?db:n==='user'?{id:async()=>'me',isOwner:async()=>true}:n==='sample'?((await status).photo?photo:null):null};
 }
 </script>
 <div class="app">
@@ -111,7 +110,7 @@ td.a{white-space:nowrap}td button{min-height:44px;padding:4px 10px;font-size:14p
 .file{position:relative;overflow:hidden}.file input{position:absolute;inset:0;opacity:0;cursor:pointer}.file:focus-within{outline:3px solid var(--ink)}
 .stack thead{display:none}.stack tr{display:grid;grid-template-columns:auto 1fr auto;gap:2px 14px;padding:12px 0;border-bottom:1px solid var(--line);align-items:center}.stack td{border:0;padding:0}.stack td.t{grid-column:1/3;grid-row:2;font-size:14px}.stack td.w::before{content:"Counts "}.stack td.g:not(:empty)::before{content:"Since added "}.stack td.p{display:none}.stack td.a{grid-column:3;grid-row:1/3}
 </style>
-<section class="sec" id="secSales"><div class="row"><h2>Sales</h2><div class="row"><button id="addBtn" aria-expanded="false" aria-controls="add">Add sales</button><button id="older" hidden>Get older sales (1 request)</button><button type="button" id="again" hidden>Check eBay now (1 request)</button><button id="csv" hidden>Export CSV</button></div></div>
+<section class="sec" id="secSales"><div class="row"><h2>Sales</h2><div class="row"><button id="addBtn" aria-expanded="false" aria-controls="add">Add sales</button><button id="older" hidden>Get older sales (1 request)</button><button type="button" id="again" hidden>Check eBay now (1 request)</button></div></div>
  <div class="add" id="add" hidden>
   <div><label for="paste">Paste sold listings</label><textarea id="paste" rows="4" placeholder="date,price,platform,title&#10;2026-12-20,182.50,eBay,Card name NM"></textarea><p class="hint">Start with a header line that has date and price columns.</p></div>
   <div class="row"><button id="readBtn">Add pasted sales</button><span class="btn file">Choose CSV file<input type="file" id="file" accept=".csv,.tsv,.txt,text/csv" aria-label="Choose CSV file"></span></div>
@@ -178,7 +177,7 @@ function sampleCard(){const T=today(),t='Sample holo NM';
  const us=[[2,214],[4,206],[7,209.5],[9,96,'Sample holo damaged, creased'],[11,198],[15,201],[19,189],[23,192.5],[26,415,'Sample holo NM, fast ship'],[29,181],[34,176],[40,179],[47,168],[53,171.5],[61,160],[68,163],[76,155],[84,158],[97,149],[110,152],[125,146]];
  const mk=(a,r)=>a.map(([d,p,x],i)=>({id:r+i,date:dayIso(T-d),price:p,region:r,grade:'NM',platform:r==='JP'?'Yahoo Auctions':i%4===3?'TCGplayer':'eBay',title:x||t}));
  return{id:null,name:'',key:'',label:'Sample card',sample:true,region:'US',grade:'NM',half:30,look:365,auto:true,guide:null,hist:[],sales:mk(us,'US')}}
-let S=sampleCard(),prev=null,all=false,db=null,sampler=null,dl=null,col=null,cards=[],ctl=null,toastT;
+let S=sampleCard(),prev=null,all=false,db=null,sampler=null,col=null,cards=[],ctl=null,toastT;
 
 /* ---------- valuation ---------- */
 const GR=/\b(PSA|BGS|CGC|SGC|ACE)\s*(\d+(?:\.5)?)\b/i;
@@ -435,7 +434,6 @@ $('save').onclick=save;
 $('port').onclick=async e=>{const b=e.target.closest('button');if(!b)return;const c=cards.find(x=>x.id===(b.dataset.o||b.dataset.x));if(!c)return;const copy=JSON.parse(JSON.stringify(c));
  if(b.dataset.o){keep();undoFn=null;S=copy;all=false;$('saveMsg').textContent='';render();tab('sales',true);toast(c.label+' opened')}
  else try{await col.doc(c.id).delete();if(S.id===c.id){S.id=null}toast('Removed '+c.label+', '+gname(c.grade));undoFn=()=>col.doc(copy.id).set(copy).catch(()=>toast('Could not restore it',false))}catch{toast('Could not remove it',false)}};
-$('csv').onclick=()=>{const q=v=>{v=String(v??'');if(/^[=+\-@]/.test(v))v="'"+v;return'"'+v.replace(/"/g,'""')+'"'},t='date,price,currency,platform,title,url,weight,counted\n'+R.rows.map(s=>[s.date,s.price,CUR[s.region],q(s.platform),q(s.title),q(s.url),s.w.toFixed(4),s.on?'yes':'no'].join(',')).join('\n');dl.save({filename:'card-sales.csv',data:t}).catch(()=>{})};
 $('chart').onpointermove=hover;$('chart').onpointerdown=hover;$('chart').onpointerleave=()=>{$('tip').hidden=true;$('ring')?.setAttribute('visibility','hidden')};
 
 /* ---------- start ---------- */
@@ -448,7 +446,7 @@ hot?.snapshot?.(()=>({S,paste:$('paste').value}));
 if(hot?.ready)hot.ready(start);else start(hot?.data);
 const ro=new ResizeObserver(draw);ro.observe($('chart'));
 (async()=>{const use=n=>window.claude?.use?window.claude.use(n).catch(()=>null):Promise.resolve(null);
- link().then(m=>{let t=0;try{t=+localStorage.getItem('valuator-run');localStorage.removeItem('valuator-run')}catch{}if(t&&Date.now()-t<12e4&&S.name.trim()){if(m)search();else whyNot().then(w=>{$('status').textContent=w;$('redo').hidden=false})}});use('sample').then(async s=>{sampler=s;const m=s&&(await s.limits().catch(()=>null))?.images;$('snap').hidden=!m;if(m?.mediaTypes?.length)$('photo').accept=m.mediaTypes.join(',')});use('downloads').then(d=>{dl=d;$('csv').hidden=!d});
+ link().then(m=>{let t=0;try{t=+localStorage.getItem('valuator-run');localStorage.removeItem('valuator-run')}catch{}if(t&&Date.now()-t<12e4&&S.name.trim()){if(m)search();else whyNot().then(w=>{$('status').textContent=w;$('redo').hidden=false})}});use('sample').then(async s=>{sampler=s;const m=s&&(await s.limits().catch(()=>null))?.images;$('snap').hidden=!m;if(m?.mediaTypes?.length)$('photo').accept=m.mediaTypes.join(',')});
  const [d,u]=await Promise.all([use('db'),use('user')]);db=d;let id=null;try{id=u&&await u.id()}catch{}
  if(!db||!id){port();return}
  col=db.collection('data/users/'+id);render();const t=setTimeout(()=>{if(!cards.length)$('port').innerHTML='<p class="hint">Your watchlist is taking a while to load.</p>'},10000);
