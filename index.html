@@ -124,11 +124,13 @@ td.a{white-space:nowrap}td button{min-height:44px;padding:4px 10px;font-size:14p
 #saveRow{padding:6px 4px 0}.lim{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:12px}.lim label{margin:0}.lim input{width:92px!important;flex:none}
 .vel{padding:16px 8px 4px}.vel label{margin:0 0 2px}
 #vel{-webkit-appearance:none;appearance:none;display:block;width:calc(100% - 32px);height:44px;margin:0 16px;padding:0;background:none;border:0;cursor:pointer;touch-action:pan-y}
-#vel::-webkit-slider-runnable-track{height:8px;border-radius:99px;background:radial-gradient(circle,#ffffffb3 0 2.5px,transparent 3px) -14px 0/calc((100% - 28px)/4) 100% repeat-x,#ffffff2e;box-shadow:inset 0 1px 2px #0008}
+#vel::-webkit-slider-runnable-track{height:8px;border-radius:99px;background:#ffffff2e;box-shadow:inset 0 1px 2px #0008}
 #vel::-moz-range-track{height:8px;border-radius:99px;background:#ffffff2e}
 #vel::-webkit-slider-thumb{-webkit-appearance:none;width:28px;height:28px;margin-top:-10px;border-radius:50%;background:var(--ink);border:0;box-shadow:0 2px 8px #000a}
 #vel::-moz-range-thumb{width:28px;height:28px;border-radius:50%;background:var(--ink);border:0}
-.ticks{position:relative;height:32px;margin:-6px 30px 2px}.ticks span{position:absolute;transform:translateX(-50%);padding:4px 5px 8px;font-size:14px;color:var(--soft);cursor:pointer}.ticks .on{color:var(--ink);font-weight:700}#tabs{display:none}
+.ticks{position:relative;height:32px;margin:-6px 30px 2px}.ticks span{position:absolute;transform:translateX(-50%);padding:4px 5px 8px;font-size:14px;color:var(--soft);cursor:pointer}.ticks .on{color:var(--ink);font-weight:700}
+/* each dot hangs from its own label, so dot, label and slider stop always share one centre line */
+.ticks span::before{content:"";position:absolute;left:50%;top:-16px;width:6px;height:6px;margin:-3px 0 0 -3px;border-radius:50%;background:#ffffffb3;pointer-events:none}.ticks .on::before{display:none}#tabs{display:none}
 body{font-size:17px}
 #secSales .stack td.t,#secWatch .stack td.t{grid-column:1/-1;grid-row:auto}.stack td.a{grid-column:2/-1!important;grid-row:auto!important;justify-self:end}
 #secSales .stack td.t{grid-row:2}#secSales .stack td.w{grid-row:3;grid-column:1;font-size:15px;white-space:nowrap;color:var(--soft)}#secSales .stack td.a{grid-row:3!important}#secWatch .stack td.a{grid-column:1/-1!important;margin-top:6px}
