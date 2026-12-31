@@ -5,7 +5,7 @@
 <meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="Card valuator"><meta name="apple-mobile-web-app-status-bar-style" content="black-translucent"><meta name="theme-color" content="#000000">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <style>
-:root{color-scheme:dark;--bg:#000;--ink:#f5f5f6;--soft:#bdbdc3;--line:#ffffff26;--dot:#8d8d94;--bad:#ff7d75;--glass:linear-gradient(150deg,#ffffff2e,#ffffff12 45%,#ffffff1f);--field:#00000066;--edge:#ffffff38;--cast:#00000080;--tag:#ffffff24}
+:root{color-scheme:dark;--bg:#000;--ink:#f5f5f6;--soft:#bdbdc3;--line:#ffffff26;--dot:#8d8d94;--bad:#ff7d75;--good:#5fdc8b;--glass:linear-gradient(150deg,#ffffff2e,#ffffff12 45%,#ffffff1f);--field:#00000066;--edge:#ffffff38;--cast:#00000080;--tag:#ffffff24}
 *{box-sizing:border-box;min-width:0}
 body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 -apple-system,BlinkMacSystemFont,Inter,"Segoe UI",Roboto,sans-serif;overflow-x:clip}
 .glass,.ctl,.slab,.sec{background:var(--glass);-webkit-backdrop-filter:blur(22px);backdrop-filter:blur(22px);border:1px solid var(--edge);border-radius:28px;box-shadow:inset 0 1.5px 1px var(--edge),inset 0 -1px 1px var(--line),0 10px 30px var(--cast)}
@@ -130,7 +130,7 @@ td.a{white-space:nowrap}td button{min-height:44px;padding:4px 10px;font-size:14p
 #vel::-moz-range-thumb{width:28px;height:28px;border-radius:50%;background:var(--ink);border:0}
 .ticks{position:relative;height:32px;margin:-6px 30px 2px}.ticks span{position:absolute;transform:translateX(-50%);padding:4px 5px 8px;font-size:14px;color:var(--soft);cursor:pointer}.ticks .on{color:var(--ink);font-weight:700}
 /* each dot hangs from its own label, so dot, label and slider stop always share one centre line */
-.ticks span::before{content:"";position:absolute;left:50%;top:-16px;width:6px;height:6px;margin:-3px 0 0 -3px;border-radius:50%;background:#ffffffb3;pointer-events:none}.ticks .on::before{display:none}#tabs{display:none}
+.ticks span::before{content:"";position:absolute;left:50%;top:-16px;width:6px;height:6px;margin:-3px 0 0 -3px;border-radius:50%;background:#ffffffb3;pointer-events:none}.ticks .on::before{display:none}.ticks .best{color:var(--good)}.ticks .best::before{background:var(--good)}#tabs{display:none}
 body{font-size:17px}
 #secSales .stack td.t,#secWatch .stack td.t{grid-column:1/-1;grid-row:auto}.stack td.a{grid-column:2/-1!important;grid-row:auto!important;justify-self:end}
 #secSales .stack td.t{grid-row:2}#secSales .stack td.w{grid-row:3;grid-column:1;font-size:15px;white-space:nowrap;color:var(--soft)}#secSales .stack td.a{grid-row:3!important}#secWatch .stack td.a{grid-column:1/-1!important;margin-top:6px}
@@ -253,7 +253,8 @@ function showGrades(){const raw=isRaw(S.grade),list=raw?Object.keys(RAWS):Object
 function render(){R=calc(S);const r=S.region,l=R.on[0];
  showGrades();if(document.activeElement!==$('look'))$('look').value=S.look;if(document.activeElement!==$('name'))$('name').value=S.name;
  $('halfHelp').textContent=VEL[S.half][1];
- const vi=STEPS.indexOf(S.half);$('vel').value=vi;$('vel').setAttribute('aria-valuetext',VEL[S.half][0]);$('ticks').innerHTML=STEPS.map((h,k)=>`<span data-k="${k}" class="${k===vi?'on':''}" style="left:${k*25}%">${VEL[h][0]}</span>`).join('');
+ const vi=STEPS.indexOf(S.half),sp=speed(S),best=sp?autoHalf(sp):0; // best: what this card's own sales point to
+ $('vel').value=vi;$('vel').setAttribute('aria-valuetext',VEL[S.half][0]+(S.half===best?', recommended':''));$('ticks').innerHTML=STEPS.map((h,k)=>`<span data-k="${k}" class="${k===vi?'on':''}${h===best?' best':''}" style="left:${k*25}%">${VEL[h][0]}</span>`).join('');
  $('who').textContent=S.label||'No card yet';$('what').textContent=gname(S.grade)+(r==='US'?'':', '+MK[r]);
  $('vlab').textContent=`Estimated value, ${hl(S.half)}`;const q=R.on.filter(x=>x.flag).length;$('value').textContent=R.v?money(R.v,r)+(q?'*':''):'No value yet';$('star').hidden=!(R.v&&q);$('value').style.color=R.v&&q?'var(--bad)':'';$('star').textContent=`* Price includes ${q} questionable value${q===1?'':'s'}`;$('kbad').hidden=!R.rows.some(x=>x.flag&&x.w>0&&x.age<=S.look);$('value').style.fontSize=R.v?'':'30px';
  const tr=R.trend;
