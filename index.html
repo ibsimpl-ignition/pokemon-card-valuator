@@ -331,7 +331,7 @@ async function whyNot(){if(!window.claude?.use)return'This page was opened outsi
  return'Claude could not confirm who is signed in, so CompSniper is blocked. Sign in to Claude, then tap Reconnect. (Code: signed out)'}
 async function search(e){e?.preventDefault();const st=$('status');if(ctl){ctl.abort();return}
  const n=S.name.trim();if(!n){if(S.sample){st.textContent='Type a card name and number to value a real card.';$('name').focus();return}render();st.textContent='Value updated from the sales you have.';return}
- if(!busy)bump(n);$('redo').hidden=true;
+ S.auto=true;/* a moved slider lasts only until the next lookup, condition change or card */if(!busy)bump(n);$('redo').hidden=true;
  if(SITE[S.region]){if(!mcp){st.textContent='Connecting to CompSniper…';$('go').disabled=true;await link();$('go').disabled=false}if(mcp)return comps(false)}
  let can=false;try{can=!!sampler&&!!(await sampler.limits()).webSearch}catch{}
  if(!can){if(norm(n)!==S.key){keep();target();render()}st.textContent=await whyNot();$('redo').hidden=false;return}
@@ -367,7 +367,7 @@ function mark(i){cur=i;[...$('recent').children].forEach((l,k)=>l.setAttribute('
 function shut(){$('recBox').hidden=true;$('name').setAttribute('aria-expanded',false);mark(-1)}
 function drop(){const a=recs();if(!a.length){shut();return}$('recent').innerHTML=a.map((e,i)=>`<li role="option" id="r${i}" aria-selected="false">${esc(e.name)}<span>${esc(gname(e.grade))}${e.on?', checked '+nice(dn(e.on)):''}</span></li>`).join('');$('recBox').hidden=false;$('name').setAttribute('aria-expanded',true);mark(-1)}
 function pick(i){const e=recs()[i];shut();if(!e||busy||ctl||snapCtl)return;$('thumb').hidden=true;stash();let d=null;try{d=JSON.parse(localStorage.getItem(RD+e.key))}catch{}
- $('again').hidden=true;$('saveMsg').textContent='';if(valid(d)&&d.key===e.key){keep();S=d;all=false;$('name').value=S.name=e.name;render();$('status').textContent=covOf(S)?`Showing the sales looked up ${nice(dn(covOf(S).on))}. No request used.`:'Showing the sales you had for this card. No request used.';if(R.rows.length)tab('sales',true)}
+ $('again').hidden=true;$('saveMsg').textContent='';if(valid(d)&&d.key===e.key){keep();S=d;S.auto=true;all=false;$('name').value=S.name=e.name;render();$('status').textContent=covOf(S)?`Showing the sales looked up ${nice(dn(covOf(S).on))}. No request used.`:'Showing the sales you had for this card. No request used.';if(R.rows.length)tab('sales',true)}
  else{$('name').value=S.name=e.name;$('status').textContent='Tap Calculate value to look up this card.'}}
 $('name').addEventListener('focus',drop);$('name').addEventListener('click',()=>{if($('recBox').hidden)drop()});$('name').addEventListener('blur',shut);$('name').addEventListener('input',e=>{if(e.target.value)shut();else drop()});
 $('name').addEventListener('keydown',e=>{const n=recs().length,open=!$('recBox').hidden;if((e.key==='ArrowDown'||e.key==='ArrowUp')&&n){e.preventDefault();if(!open)drop();mark(e.key==='ArrowDown'?(cur+1)%n:(cur<=0?n:cur)-1)}else if(e.key==='Enter'&&open&&cur>=0){e.preventDefault();pick(cur)}else if(e.key==='Escape'&&open){e.preventDefault();shut()}});
@@ -395,7 +395,7 @@ async function snap(f){const st=$('status');if(!sampler||snapCtl||busy||ctl)retu
   if(v?.pokemon_card===false||!name)st.textContent='No Pokémon card could be read in that photo. Try again with the whole card in frame, or type its name and number.';
   else{const n=[name,no,v.japanese===true?'Japanese':'',v.first_edition===true?'1st edition':''].filter(Boolean).join(' ');$('name').value=S.name=n;
    const gr=t(v.grader,5).toUpperCase(),g=String(v.grade??'').match(/^\d+(\.5)?$/)?.[0],key=gr+' '+g;
-   if(g&&(PSA[key]||/^(BGS|CGC|SGC|ACE)$/.test(gr)))S.grade=key;else if(!isRaw(S.grade))S.grade='NM';
+   if(g&&(PSA[key]||/^(BGS|CGC|SGC|ACE)$/.test(gr)))S.grade=key;else if(!isRaw(S.grade))S.grade='NM';S.auto=true;
    $('saveMsg').textContent='';
    // a name and number are enough to look up; if Claude was unsure, say so with the result instead of stopping
    if(no){run=true;unsure=v.clear===false;keep();target();render();st.textContent=`Read as ${n}. Looking up sales…`}
@@ -419,13 +419,13 @@ let tyT;addEventListener('focusin',e=>{if(types(e)){clearTimeout(tyT);document.b
 
 /* ---------- events ---------- */
 $('find').onsubmit=e=>{shut();document.activeElement?.blur();search(e)};$('name').oninput=e=>{S.name=e.target.value;try{localStorage.setItem('valuator',JSON.stringify(S))}catch{}};
-$('grade').onchange=e=>{S.grade=e.target.value;$('saveMsg').textContent='';render()};
-for(const k of['kRaw','kGraded'])$(k).onchange=()=>{const raw=$('kRaw').checked;if(raw===isRaw(S.grade))return;const was=S.grade;S.grade=S.other&&isRaw(S.other)===raw?S.other:raw?'NM':'PSA 10';S.other=was;$('again').hidden=true;$('saveMsg').textContent='';render()};
+$('grade').onchange=e=>{S.grade=e.target.value;S.auto=true;$('saveMsg').textContent='';render()};
+for(const k of['kRaw','kGraded'])$(k).onchange=()=>{const raw=$('kRaw').checked;if(raw===isRaw(S.grade))return;const was=S.grade;S.grade=S.other&&isRaw(S.other)===raw?S.other:raw?'NM':'PSA 10';S.other=was;S.auto=true;$('again').hidden=true;$('saveMsg').textContent='';render()};
 $('look').oninput=e=>{const v=Math.round(+e.target.value);if(v>=1&&v<=3650){S.look=S.lookBase=v;S.lookSet=true;render()}};$('look').onblur=()=>render();
 // sliding back to the card's own velocity hands the choice back to the app
 function slide(k){const h=STEPS[k];if(h===S.half)return;S.lookSet=false;S.auto=h===autoHalf(speed(S));S.half=h;/* long half-lives need a year of sales; shorter ones go back to the person's own limit */S.lookBase??=S.look;S.look=Math.max(S.lookBase,S.half>=180?365:1);render()}
 $('vel').oninput=e=>slide(+e.target.value);$('ticks').onclick=e=>{const t=e.target.closest('span');if(t)slide(+t.dataset.k)};
-$('addBtn').onclick=()=>open_($('add').hidden);$('again').onclick=()=>comps(false,true);for(const k of['name','grade'])$(k).addEventListener('input',()=>$('again').hidden=true);$('redo').onclick=()=>{try{localStorage.setItem('valuator',JSON.stringify(S));localStorage.setItem('valuator-run',Date.now())}catch{}location.reload()};
+$('addBtn').onclick=()=>open_($('add').hidden);$('again').onclick=()=>{S.auto=true;comps(false,true)};for(const k of['name','grade'])$(k).addEventListener('input',()=>$('again').hidden=true);$('redo').onclick=()=>{try{localStorage.setItem('valuator',JSON.stringify(S));localStorage.setItem('valuator-run',Date.now())}catch{}location.reload()};
 $('older').onclick=async()=>{if(await link())comps(true);else $('status').textContent=mcpFail({code:'server_not_connected'})};$('readBtn').onclick=()=>read($('paste').value);
 $('file').onchange=async e=>{const f=e.target.files[0];e.target.value='';if(f)read(await f.text())};
 $('man').onsubmit=e=>{e.preventDefault();const p=toPrice($('mPrice').value);if(!$('mDate').value||!p)return;add([{date:$('mDate').value,price:p,platform:$('mPlat').value,title:$('mTitle').value,manual:true}]);$('mPrice').value='';$('mTitle').value='';$('addMsg').textContent='1 sale added.';toast('1 sale added')};
