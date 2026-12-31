@@ -29,8 +29,7 @@ select,input[type=date]{-webkit-appearance:none;appearance:none}select{backgroun
 .ctl{padding:20px;display:grid;gap:14px}
 .go{background:var(--ink);color:var(--bg);border-color:transparent;min-height:52px}
 .sec{padding:20px}
-.app .c1{order:1}.app .slab{order:2}.app .c2{order:3}.app .sec{order:4}
-/* five half-life choices */
+.app .c1{order:1}.app .slab{order:2}.app .sec{order:4}
 .c1{position:relative;z-index:3}.inp{position:relative}#name{padding-right:46px}
 #recBtn{position:absolute;right:1px;top:1px;width:44px;height:44px;padding:0;border:0;background:none;box-shadow:none;color:var(--soft)}
 #recBox{position:absolute;z-index:4;left:0;right:0;top:calc(100% + 6px);padding:6px;background:#1d1d20;border:1px solid var(--edge);border-radius:20px;box-shadow:0 16px 40px #000c}
@@ -39,7 +38,6 @@ select,input[type=date]{-webkit-appearance:none;appearance:none}select{backgroun
 #snap{display:flex;gap:10px;align-items:center}#snapBtn{flex:1;gap:10px}#thumb{width:44px;height:60px;object-fit:cover;border-radius:8px;border:1px solid var(--edge);flex:none}
 .cond{border:0;margin:0;padding:0}.cond legend{padding:0}.rg{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:8px}
 .rg label{display:flex;align-items:center;gap:10px;min-height:44px;margin:0;padding:0 14px;border:1px solid var(--line);border-radius:999px;background:var(--field);cursor:pointer}.rg label:has(:checked){border-color:var(--ink)}.rg input{width:18px;height:18px;margin:0;accent-color:var(--ink);flex:none}
-.pre{display:flex;flex-wrap:wrap;gap:8px}.pre button{flex:1 1 28%;padding:6px 4px;font-size:15px}.pre [aria-pressed=true]{background:var(--ink);color:var(--bg);border-color:transparent}
 </style>
 <script src="config.js"></script>
 <style>#gate{position:fixed;inset:0;z-index:20;background:#000;display:grid;place-items:center;padding:24px}#gate form{width:min(360px,100%);display:grid;gap:14px;padding:24px;border-radius:28px;border:1px solid var(--edge);background:var(--glass)}#gate[hidden]{display:none}</style>
@@ -78,10 +76,6 @@ window.claude={use:async n=>n==='mcp'?mcp:n==='db'?db:n==='downloads'?downloads:
  <button type="button" id="redo" hidden>Reconnect</button>
  <p id="status" role="status" class="hint">Looks up sold eBay listings. A new lookup uses 1 shared request; recent ones are reused.</p>
 </form>
-<div class="ctl c2">
- <div role="group" aria-labelledby="halfLab"><span class="lab" id="halfLab">Sales Velocity</span><div class="pre" id="pre"><button type="button" data-h="14">Hype</button><button type="button" data-h="30">High</button><button type="button" data-h="90">Steady</button><button type="button" data-h="180">Low</button><button type="button" data-h="365">Stagnant</button></div><p class="hint" id="halfHelp" style="margin-top:8px"></p></div>
- <div><label for="look">Ignore sales older than (days)</label><input id="look" type="number" min="1" max="3650" inputmode="numeric"></div>
-</div>
 </aside>
 <main>
 <style>
@@ -98,6 +92,7 @@ window.claude={use:async n=>n==='mcp'?mcp:n==='db'?db:n==='downloads'?downloads:
 </style>
 <section id="slab" class="slab" aria-label="Estimated market value">
  <div class="tag"><div><b id="who"></b><span id="what"></span></div><div><span id="vlab">Estimated market value</span><div id="value" aria-live="polite"></div><span id="star" hidden></span></div></div>
+ <div class="vel"><label for="vel">Sales Velocity</label><input type="range" id="vel" min="0" max="4" step="1" aria-describedby="halfHelp"><div class="ticks" id="ticks" aria-hidden="true"></div><p class="hint" id="halfHelp" aria-live="polite"></p></div>
  <div class="row" id="saveRow"><button id="save">Add to watchlist</button><span class="hint" id="saveMsg" role="status"></span></div>
  <div class="win"><div class="key"><span><i style="width:11px;height:11px;border-radius:50%;background:var(--dot)"></i>Sale (bigger counts more)</span><span id="kbad"><i style="width:11px;height:11px;border-radius:50%;background:var(--bad)"></i>Questionable</span><span><i style="width:18px;height:3px;background:var(--ink)"></i>Estimated value</span><span><i style="width:10px;height:10px;border-radius:50%;border:1.5px solid var(--soft)"></i>Left out</span></div>
  <svg id="chart" role="img" aria-label="Sale prices over the last half-life with the estimated value line. The same sales are in the table below."></svg><div id="tip" hidden></div></div>
@@ -123,18 +118,25 @@ td.a{white-space:nowrap}td button{min-height:44px;padding:4px 10px;font-size:14p
   <form class="man" id="man"><div><label for="mDate">Sale date</label><input type="date" id="mDate" required></div><div><label for="mPrice">Price</label><input id="mPrice" type="number" step="0.01" min="0.01" inputmode="decimal" required></div><div><label for="mPlat">Platform</label><input id="mPlat" placeholder="eBay"></div><div><label for="mTitle">Listing title</label><input id="mTitle"></div><button>Add sale</button></form>
   <p class="hint" id="addMsg" role="status"></p>
  </div>
- <p id="status2" class="hint" style="margin-bottom:8px"></p><p id="shown" style="margin-bottom:4px"></p><p class="hint" id="cover" style="margin-bottom:8px"></p><div id="sales"></div></section>
+ <div class="lim"><label for="look">Ignore sales older than (days)</label><input id="look" type="number" min="1" max="3650" inputmode="numeric"></div><p id="status2" class="hint" style="margin-bottom:8px"></p><p id="shown" style="margin-bottom:4px"></p><p class="hint" id="cover" style="margin-bottom:8px"></p><div id="sales"></div></section>
 <section class="sec" id="secWatch"><div class="row"><h2>Watchlist</h2><span class="hint" id="total"></span></div><div id="port"><p class="hint">Loading your watchlist…</p></div></section>
 </main></div>
 <style>
-#saveRow{padding:10px 4px 0}#tabs{display:none}
+#saveRow{padding:6px 4px 0}.lim{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:12px}.lim label{margin:0}.lim input{width:92px!important;flex:none}
+.vel{padding:16px 8px 4px}.vel label{margin:0 0 2px}
+#vel{-webkit-appearance:none;appearance:none;display:block;width:calc(100% - 32px);height:44px;margin:0 16px;padding:0;background:none;border:0;cursor:pointer;touch-action:pan-y}
+#vel::-webkit-slider-runnable-track{height:8px;border-radius:99px;background:radial-gradient(circle,#ffffffb3 0 2.5px,transparent 3px) -14px 0/calc((100% - 28px)/4) 100% repeat-x,#ffffff2e;box-shadow:inset 0 1px 2px #0008}
+#vel::-moz-range-track{height:8px;border-radius:99px;background:#ffffff2e}
+#vel::-webkit-slider-thumb{-webkit-appearance:none;width:28px;height:28px;margin-top:-10px;border-radius:50%;background:var(--ink);border:0;box-shadow:0 2px 8px #000a}
+#vel::-moz-range-thumb{width:28px;height:28px;border-radius:50%;background:var(--ink);border:0}
+.ticks{position:relative;height:32px;margin:-6px 30px 2px}.ticks span{position:absolute;transform:translateX(-50%);padding:4px 5px 8px;font-size:14px;color:var(--soft);cursor:pointer}.ticks .on{color:var(--ink);font-weight:700}#tabs{display:none}
 body{font-size:17px}
 #secSales .stack td.t,#secWatch .stack td.t{grid-column:1/-1;grid-row:auto}.stack td.a{grid-column:2/-1!important;grid-row:auto!important;justify-self:end}
 #secSales .stack td.t{grid-row:2}#secSales .stack td.w{grid-row:3;grid-column:1;font-size:15px;white-space:nowrap;color:var(--soft)}#secSales .stack td.a{grid-row:3!important}#secWatch .stack td.a{grid-column:1/-1!important;margin-top:6px}
 .stack td.n b{font-size:19px}#saveRow button{flex:1 1 100%}
 /* flat panels sit on black, so only the floating bars need a live blur: smoother scrolling on iPhone */
 .ctl,.slab,.sec{-webkit-backdrop-filter:none;backdrop-filter:none}
-body[data-tab=home] :is(#slab,.c2,#secSales,#secWatch),body[data-tab=sales] :is(.c1,#secWatch),body[data-tab=watch] :is(.c1,.c2,#slab,#secSales){display:none}
+body[data-tab=home] :is(#slab,#secSales,#secWatch),body[data-tab=sales] :is(.c1,#secWatch),body[data-tab=watch] :is(.c1,#slab,#secSales){display:none}
 #tabs{position:fixed;z-index:6;left:50%;transform:translateX(-50%);bottom:calc(10px + env(safe-area-inset-bottom,0px));width:min(360px,calc(100% - 28px));display:grid;grid-template-columns:repeat(3,1fr);padding:5px;border-radius:999px;border:1px solid var(--edge);background:#2a2a2ea6;-webkit-backdrop-filter:blur(24px) saturate(1.6);backdrop-filter:blur(24px) saturate(1.6);box-shadow:inset 0 1px 1px #ffffff40,0 10px 30px #000a}
 #tabs button{display:grid;justify-items:center;gap:2px;min-height:52px;padding:6px 4px;border:0;background:none;box-shadow:none;font-size:13px;line-height:1.1;color:var(--soft)}
 #tabs [aria-current=page]{background:#ffffff2e;color:var(--ink)}
@@ -166,6 +168,7 @@ const HL={14:'2 weeks',30:'1 month',90:'3 months',180:'6 months',365:'1 year'},s
 const BANDS=[[15,14],[7,30],[3,90],[1,180],[0,365]],VEL={14:['Hype','15 or more sales per month. Focus is on the last 2 weeks of sales.'],30:['High','7 to 14 sales per month. Focus is on the last month of sales.'],90:['Steady','3 to 6 sales per month. Focus is on the last 3 months of sales.'],180:['Low','1 to 2 sales per month. Focus is on the last 6 months of sales.'],365:['Stagnant','Less than 1 sale per month. Focus is on the last year of sales.']},hl=h=>VEL[h][0]+' velocity';
 const RAWS={NM:'Near Mint [NM]',LP:'Lightly Played [LP]',MP:'Moderately Played [MP]',HP:'Heavily Played [HP]',DMG:'Damaged [DMG]'};
 const PSA={'PSA 10':'Gem Mint','PSA 9':'Mint','PSA 8.5':'NM-MT+','PSA 8':'NM-MT','PSA 7.5':'Near Mint+','PSA 7':'Near Mint','PSA 6.5':'EX-MT+','PSA 6':'EX-MT','PSA 5.5':'Excellent+','PSA 5':'Excellent','PSA 4.5':'VG-EX+','PSA 4':'VG-EX','PSA 3.5':'Very Good+','PSA 3':'Very Good','PSA 2.5':'Good+','PSA 2':'Good','PSA 1.5':'Fair','PSA 1':'Poor'};
+const STEPS=[14,30,90,180,365];
 // 'Any ungraded' and other older choices can still sit on saved cards, so they keep working
 const RAW='Any ungraded',OLD={'Near mint, raw':'NM','Played, raw':'LP'},isRaw=g=>g===RAW||g in RAWS||g in OLD,gname=g=>RAWS[g]||(PSA[g]?g+' '+PSA[g]:g);
 // One eBay lookup covers every ungraded condition, so switching between them never costs a request.
@@ -208,7 +211,8 @@ function at(rows,c,ref,now){const k=Math.log(2)/c.half;let a=0,b=0,n=0;for(const
 // Counted sales per 30 days over the last 90 days, or over the days actually looked up when that is less.
 function speed(c,T=today()){const ok=judge(c,T).filter(r=>!r.bad);if(!ok.length)return null;const cv=covOf(c),E=cv?.on?dn(cv.on):T,old=Math.min(...ok.map(r=>r.n));
  const days=Math.min(90,cv?(cv.more?Math.max(1,E-dn(cv.oldest)):90):Math.max(30,T-old)),n=ok.filter(r=>E-r.n<=days&&r.n<=E+1).length;return{rate:n/days*30,days}}
-function setAuto(c,T){if(!c.auto)return null;const v=speed(c,T);c.half=v?BANDS.find(b=>v.rate>=b[0])[1]:30;if(!c.lookSet){c.lookBase??=c.look;c.look=Math.max(c.lookBase,c.half>=180?365:1)}return v}
+const autoHalf=v=>v?BANDS.find(b=>v.rate>=b[0])[1]:30;
+function setAuto(c,T){if(!c.auto)return null;const v=speed(c,T);c.half=autoHalf(v);if(!c.lookSet){c.lookBase??=c.look;c.look=Math.max(c.lookBase,c.half>=180?365:1)}return v}
 // Enough = 20 counted sales and a full half-life looked up. Past that, older sales barely move the value, so no request is offered.
 const ENOUGH=20,KEEP={14:1,30:3,90:7,180:14,365:30}; // KEEP: days a lookup is reused, about the time one new sale takes at each speed
 const keepDays=c=>{const v=speed(c);return v?KEEP[BANDS.find(b=>v.rate>=b[0])[1]]:1};
@@ -245,7 +249,7 @@ function showGrades(){const raw=isRaw(S.grade),list=raw?Object.keys(RAWS):Object
 function render(){R=calc(S);const r=S.region,l=R.on[0];
  showGrades();if(document.activeElement!==$('look'))$('look').value=S.look;if(document.activeElement!==$('name'))$('name').value=S.name;
  $('halfHelp').textContent=VEL[S.half][1];
- for(const b of $('pre').children)b.setAttribute('aria-pressed',+b.dataset.h===S.half);
+ const vi=STEPS.indexOf(S.half);$('vel').value=vi;$('vel').setAttribute('aria-valuetext',VEL[S.half][0]);$('ticks').innerHTML=STEPS.map((h,k)=>`<span data-k="${k}" class="${k===vi?'on':''}" style="left:${k*25}%">${VEL[h][0]}</span>`).join('');
  $('who').textContent=S.label||'No card yet';$('what').textContent=gname(S.grade)+(r==='US'?'':', '+MK[r]);
  $('vlab').textContent=`Estimated value, ${hl(S.half)}`;const q=R.on.filter(x=>x.flag).length;$('value').textContent=R.v?money(R.v,r)+(q?'*':''):'No value yet';$('star').hidden=!(R.v&&q);$('value').style.color=R.v&&q?'var(--bad)':'';$('star').textContent=`* Price includes ${q} questionable value${q===1?'':'s'}`;$('kbad').hidden=!R.rows.some(x=>x.flag&&x.age<=Math.min(S.look,S.half));$('value').style.fontSize=R.v?'':'30px';
  const tr=R.trend;$('facts').innerHTML=[[R.on.length,R.on.length===1?'sale counted':'sales counted'],[tr==null?(R.short?'Needs older sales':'Too few sales'):(tr>=.0005?'▲ ':tr<=-.0005?'▼ ':'')+Math.abs(tr*100).toFixed(1)+'%','change in value over 30 days'],[l?money(l.price,r):'None',l?'last sale, '+ago(l.age):'recent sales'],[R.avg?money(R.avg,r):'None','plain average, no weighting']].map(f=>`<div><b>${f[0]}</b><span>${f[1]}</span></div>`).join('');
@@ -408,7 +412,7 @@ $('tabs').onclick=e=>{const b=e.target.closest('button');if(b)tab(b.dataset.tab)
 // the lookup message shows on Home; repeat it on Sales, where its result and the older-sales button are
 new MutationObserver(()=>{$('status2').textContent=$('status').textContent}).observe($('status'),{childList:true,characterData:true,subtree:true});
 // keep the tab bar off the keyboard
-const types=e=>e.target.matches?.('textarea,input:not([type=radio],[type=file],[type=checkbox])');
+const types=e=>e.target.matches?.('textarea,input:not([type=radio],[type=file],[type=range])');
 // the bar returns a moment after typing ends, so it never slides under a finger that is tapping a button
 let tyT;addEventListener('focusin',e=>{if(types(e)){clearTimeout(tyT);document.body.classList.add('typing')}});addEventListener('focusout',()=>{clearTimeout(tyT);tyT=setTimeout(()=>document.body.classList.remove('typing'),350)});
 
@@ -417,7 +421,9 @@ $('find').onsubmit=e=>{shut();document.activeElement?.blur();search(e)};$('name'
 $('grade').onchange=e=>{S.grade=e.target.value;$('saveMsg').textContent='';render()};
 for(const k of['kRaw','kGraded'])$(k).onchange=()=>{const raw=$('kRaw').checked;if(raw===isRaw(S.grade))return;const was=S.grade;S.grade=S.other&&isRaw(S.other)===raw?S.other:raw?'NM':'PSA 10';S.other=was;$('again').hidden=true;$('saveMsg').textContent='';render()};
 $('look').oninput=e=>{const v=Math.round(+e.target.value);if(v>=1&&v<=3650){S.look=S.lookBase=v;S.lookSet=true;render()}};$('look').onblur=()=>render();
-$('pre').onclick=e=>{const b=e.target.closest('button');if(b){const h=+b.dataset.h;if(h===S.half&&S.auto)return;S.lookSet=false;S.auto=h===S.half;if(S.auto){render();return}S.half=h;/* long half-lives need a year of sales; shorter ones go back to the person's own limit */S.lookBase??=S.look;S.look=Math.max(S.lookBase,S.half>=180?365:1);render()}};
+// sliding back to the card's own velocity hands the choice back to the app
+function slide(k){const h=STEPS[k];if(h===S.half)return;S.lookSet=false;S.auto=h===autoHalf(speed(S));S.half=h;/* long half-lives need a year of sales; shorter ones go back to the person's own limit */S.lookBase??=S.look;S.look=Math.max(S.lookBase,S.half>=180?365:1);render()}
+$('vel').oninput=e=>slide(+e.target.value);$('ticks').onclick=e=>{const t=e.target.closest('span');if(t)slide(+t.dataset.k)};
 $('addBtn').onclick=()=>open_($('add').hidden);$('again').onclick=()=>comps(false,true);for(const k of['name','grade'])$(k).addEventListener('input',()=>$('again').hidden=true);$('redo').onclick=()=>{try{localStorage.setItem('valuator',JSON.stringify(S));localStorage.setItem('valuator-run',Date.now())}catch{}location.reload()};
 $('older').onclick=async()=>{if(await link())comps(true);else $('status').textContent=mcpFail({code:'server_not_connected'})};$('readBtn').onclick=()=>read($('paste').value);
 $('file').onchange=async e=>{const f=e.target.files[0];e.target.value='';if(f)read(await f.text())};
