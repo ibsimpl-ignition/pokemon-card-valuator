@@ -94,7 +94,7 @@ window.claude={use:async n=>n==='mcp'?mcp:n==='db'?db:n==='user'?{id:async()=>'m
  <div class="vel"><label for="vel">Sales Velocity</label><input type="range" id="vel" min="0" max="4" step="1" aria-describedby="halfHelp"><div class="ticks" id="ticks" aria-hidden="true"></div><p class="hint" id="halfHelp" aria-live="polite"></p></div>
  <div class="row" id="saveRow"><button id="save">Add to watchlist</button><span class="hint" id="saveMsg" role="status"></span></div>
  <div class="win"><div class="key"><span><i style="width:11px;height:11px;border-radius:50%;background:var(--dot)"></i>Sale (bigger counts more)</span><span id="kbad"><i style="width:11px;height:11px;border-radius:50%;background:var(--bad)"></i>Questionable</span><span><i style="width:18px;height:3px;background:var(--ink)"></i>Estimated value</span><span><i style="width:10px;height:10px;border-radius:50%;border:1.5px solid var(--soft)"></i>Left out</span></div>
- <svg id="chart" role="img" aria-label="Sale prices over the last half-life with the estimated value line. The same sales are in the table below."></svg><div id="tip" hidden></div></div>
+ <svg id="chart" role="img" aria-label="Sale prices over the velocity period with the estimated value line. The same sales are in the table below."></svg><div id="tip" hidden></div></div>
  <div class="facts" id="facts"></div>
  <p class="hint" id="note" style="padding:0 8px 8px"></p>
 </section>
@@ -165,7 +165,10 @@ const ago=n=>n<=0?'today':n===1?'yesterday':n+' days ago',norm=s=>s.trim().toLow
 const med=a=>{a=[...a].sort((x,y)=>x-y);const m=a.length>>1;return a.length%2?a[m]:(a[m-1]+a[m])/2};
 const uid=()=>Math.random().toString(36).slice(2,10)+Date.now().toString(36);
 const HL={14:'2 weeks',30:'1 month',90:'3 months',180:'6 months',365:'1 year'},snapHalf=h=>+Object.keys(HL).reduce((a,b)=>Math.abs(b-h)<Math.abs(a-h)?b:a);
-// Auto: shortest half-life that still leaves enough sales. [at least this many a month, half-life in days]
+// A velocity's period in days is stored as `half` (its old name, kept so saved cards still load).
+// A sale counts fully today and falls in a straight line to nothing at the end of the period.
+const weigh=(age,period)=>Math.max(0,1-age/period);
+// Auto: shortest period that still leaves enough sales. [at least this many a month, period in days]
 const BANDS=[[15,14],[7,30],[3,90],[1,180],[0,365]],VEL={14:['Hype','15 or more sales per month. Focus is on the last 2 weeks of sales.'],30:['High','7 to 14 sales per month. Focus is on the last month of sales.'],90:['Steady','3 to 6 sales per month. Focus is on the last 3 months of sales.'],180:['Low','1 to 2 sales per month. Focus is on the last 6 months of sales.'],365:['Stagnant','Less than 1 sale per month. Focus is on the last year of sales.']},hl=h=>VEL[h][0]+' velocity';
 const RAWS={NM:'Near Mint [NM]',LP:'Lightly Played [LP]',MP:'Moderately Played [MP]',HP:'Heavily Played [HP]',DMG:'Damaged [DMG]'};
 const PSA={'PSA 10':'Gem Mint','PSA 9':'Mint','PSA 8.5':'NM-MT+','PSA 8':'NM-MT','PSA 7.5':'Near Mint+','PSA 7':'Near Mint','PSA 6.5':'EX-MT+','PSA 6':'EX-MT','PSA 5.5':'Excellent+','PSA 5':'Excellent','PSA 4.5':'VG-EX+','PSA 4':'VG-EX','PSA 3.5':'Very Good+','PSA 3':'Very Good','PSA 2.5':'Good+','PSA 2':'Good','PSA 1.5':'Fair','PSA 1':'Poor'};
@@ -202,28 +205,28 @@ function doubt(s,c){const t=s.title||'',l=t.match(/\b(japanese|korean|chinese|ge
  if(/\b(damaged?|DMG|creased?|poor|water damage|inked)\b/i.test(t)&&!['MP','HP','DMG'].includes(c.grade))return'Damaged copy';
  if(l&&!norm(c.name).includes(l[0].toLowerCase())&&!(c.region==='JP'&&/japanese/i.test(l[0])))return'Different language';return''}
 function judge(c,T=today()){ // every sale in this market, with age, weight, any doubt about it and whether it counts
- const k=Math.log(2)/c.half,rows=c.sales.filter(s=>s.region===c.region).map(s=>{const n=dn(s.date),age=Math.max(0,T-n),why=mismatch(s,c);return{...s,n,age,w:Math.exp(-k*age),why,flag:why?'':doubt(s,c)}}).sort((a,b)=>b.n-a.n);
+ const rows=c.sales.filter(s=>s.region===c.region).map(s=>{const n=dn(s.date),age=Math.max(0,T-n),why=mismatch(s,c);return{...s,n,age,w:weigh(age,c.half),why,flag:why?'':doubt(s,c)}}).sort((a,b)=>b.n-a.n);
  const ok=rows.filter(r=>!r.why&&!r.flag);
  if(ok.length>=4)for(const r of ok){const m=med([...ok].sort((a,b)=>Math.abs(a.n-r.n)-Math.abs(b.n-r.n)).slice(0,7).map(x=>x.price));if(r.price<m/2)r.flag='Unusually low price';else if(r.price>m*2)r.flag='Unusually high price'}
  // a choice to count or leave out a sale holds only for the condition it was made in; older saved choices had none, so they never override a mismatch
- for(const r of rows){r.use=r.uses?.[c.grade]??(r.why?undefined:r.use);if(r.use===true)r.why=r.flag='';if(r.use===false)r.why='You left this out';r.bad=!!r.why;if(r.age>c.look)r.why='Older than '+c.look+' days';r.on=!r.why}
+ for(const r of rows){r.use=r.uses?.[c.grade]??(r.why?undefined:r.use);if(r.use===true)r.why=r.flag='';if(r.use===false)r.why='You left this out';r.bad=!!r.why;if(r.age>c.look)r.why='Older than '+c.look+' days';r.on=!r.why&&r.w>0}
  return rows}
-function at(rows,c,ref,now){const k=Math.log(2)/c.half;let a=0,b=0,n=0;for(const r of rows){if(r.bad)continue;if(!now&&r.n>ref)continue;const age=Math.max(0,ref-r.n);if(age>c.look)continue;const w=Math.exp(-k*age);a+=r.price*w;b+=w;n++}return b?{v:a/b,n}:null}
+function at(rows,c,ref,now){let a=0,b=0,n=0;for(const r of rows){if(r.bad)continue;if(!now&&r.n>ref)continue;const age=Math.max(0,ref-r.n);if(age>c.look)continue;const w=weigh(age,c.half);if(!w)continue;a+=r.price*w;b+=w;n++}return b?{v:a/b,n}:null}
 // Counted sales per 30 days over the last 90 days, or over the days actually looked up when that is less.
 function speed(c,T=today()){const ok=judge(c,T).filter(r=>!r.bad);if(!ok.length)return null;const cv=covOf(c),E=cv?.on?dn(cv.on):T,old=Math.min(...ok.map(r=>r.n));
  const days=Math.min(90,cv?(cv.more?Math.max(1,E-dn(cv.oldest)):90):Math.max(30,T-old)),n=ok.filter(r=>E-r.n<=days&&r.n<=E+1).length;return{rate:n/days*30,days}}
 const autoHalf=v=>v?BANDS.find(b=>v.rate>=b[0])[1]:30;
 function setAuto(c,T){if(!c.auto)return null;const v=speed(c,T);c.half=autoHalf(v);if(!c.lookSet){c.lookBase??=c.look;c.look=Math.max(c.lookBase,c.half>=180?365:1)}return v}
-// Enough = 20 counted sales and a full half-life looked up. Past that, older sales barely move the value, so no request is offered.
+// Enough = the whole period is looked up, plus most of the period before the 30-day trend's starting point. Older sales count for nothing.
 const ENOUGH=20,KEEP={14:1,30:3,90:7,180:14,365:30}; // KEEP: days a lookup is reused, about the time one new sale takes at each speed
 const keepDays=c=>{const v=speed(c);return v?KEEP[BANDS.find(b=>v.rate>=b[0])[1]]:1};
-function calc(c){const T=today(),pace=setAuto(c,T),rows=judge(c,T),v=at(rows,c,T,true),o=at(rows,c,T-30),on=rows.filter(r=>r.on),cv=covOf(c),short=!!cv?.more&&T-dn(cv.oldest)<60&&!(o?.n>=ENOUGH),enough=!!cv&&on.length>=ENOUGH&&T-dn(cv.oldest)>=c.half;return{T,pace,enough,rows,on,cv,short,v:v?.v,trend:!short&&v&&o&&o.n>=2&&on.some(r=>r.age<30)?v.v/o.v-1:null,avg:on.length?on.reduce((a,r)=>a+r.price,0)/on.length:null}}
+function calc(c){const T=today(),pace=setAuto(c,T),rows=judge(c,T),v=at(rows,c,T,true),o=at(rows,c,T-30),on=rows.filter(r=>r.on),cv=covOf(c),reach=cv?T-dn(cv.oldest):0,short=!!cv?.more&&reach<30+c.half/2&&!(o?.n>=ENOUGH),enough=!!cv&&reach>=c.half&&!short;return{T,pace,enough,rows,on,cv,short,v:v?.v,trend:!short&&v&&o&&o.n>=2&&on.some(r=>r.age<30)?v.v/o.v-1:null,avg:on.length?on.reduce((a,r)=>a+r.price,0)/on.length:null}}
 
 /* ---------- drawing ---------- */
 let R,pts=[];
 function draw(){const svg=$('chart'),W=svg.clientWidth,H=svg.clientHeight;if(!W||!R)return;$('tip').hidden=true;
- // The chart and list show one half-life of sales; the value still uses older ones at under half weight.
- const c=S,span=Math.min(c.look,c.half),rows=R.rows.filter(r=>r.age<=span);
+ // The chart, list and value all use the same sales: those inside the velocity's period.
+ const c=S,span=Math.min(c.look,c.half),rows=R.rows.filter(r=>r.w>0&&r.age<=c.look);
  if(!rows.length){pts=[];svg.innerHTML=`<text x="${W/2}" y="${H/2}" text-anchor="middle" style="font-size:16px">No sales in the last ${span===c.half?HL[c.half].replace(/^1 /,''):span+' days'}</text>`;return}
  const first=Math.min(R.T-7,...rows.map(r=>r.n)),line=[];for(let d=R.cv?Math.max(first,dn(R.cv.oldest)):first,st=Math.max(1,Math.ceil((R.T-first)/400));d<=R.T;d+=st){const q=at(R.rows,c,d,d===R.T);if(q)line.push([d,q.v])}
  if(line.length&&line.at(-1)[0]!==R.T&&R.v)line.push([R.T,R.v]);
@@ -252,17 +255,18 @@ function render(){R=calc(S);const r=S.region,l=R.on[0];
  $('halfHelp').textContent=VEL[S.half][1];
  const vi=STEPS.indexOf(S.half);$('vel').value=vi;$('vel').setAttribute('aria-valuetext',VEL[S.half][0]);$('ticks').innerHTML=STEPS.map((h,k)=>`<span data-k="${k}" class="${k===vi?'on':''}" style="left:${k*25}%">${VEL[h][0]}</span>`).join('');
  $('who').textContent=S.label||'No card yet';$('what').textContent=gname(S.grade)+(r==='US'?'':', '+MK[r]);
- $('vlab').textContent=`Estimated value, ${hl(S.half)}`;const q=R.on.filter(x=>x.flag).length;$('value').textContent=R.v?money(R.v,r)+(q?'*':''):'No value yet';$('star').hidden=!(R.v&&q);$('value').style.color=R.v&&q?'var(--bad)':'';$('star').textContent=`* Price includes ${q} questionable value${q===1?'':'s'}`;$('kbad').hidden=!R.rows.some(x=>x.flag&&x.age<=Math.min(S.look,S.half));$('value').style.fontSize=R.v?'':'30px';
- const tr=R.trend,inVel=R.on.filter(x=>x.age<=S.half).length; // counted sales inside the velocity's own timeframe
- $('facts').innerHTML=[[inVel,'Total Sales'],[tr==null?(R.short?'Needs older sales':'Too few sales'):(tr>=.0005?'▲ ':tr<=-.0005?'▼ ':'')+Math.abs(tr*100).toFixed(1)+'%','change in value over 30 days'],[l?money(l.price,r):'None',l?'last sale, '+ago(l.age):'recent sales'],[R.avg?money(R.avg,r):'None','plain average, no weighting']].map(f=>`<div><b>${f[0]}</b><span>${f[1]}</span></div>`).join('');
+ $('vlab').textContent=`Estimated value, ${hl(S.half)}`;const q=R.on.filter(x=>x.flag).length;$('value').textContent=R.v?money(R.v,r)+(q?'*':''):'No value yet';$('star').hidden=!(R.v&&q);$('value').style.color=R.v&&q?'var(--bad)':'';$('star').textContent=`* Price includes ${q} questionable value${q===1?'':'s'}`;$('kbad').hidden=!R.rows.some(x=>x.flag&&x.w>0&&x.age<=S.look);$('value').style.fontSize=R.v?'':'30px';
+ const tr=R.trend;
+ $('facts').innerHTML=[[R.on.length,'Total Sales'],[tr==null?(R.short?'Needs older sales':'Too few sales'):(tr>=.0005?'▲ ':tr<=-.0005?'▼ ':'')+Math.abs(tr*100).toFixed(1)+'%','change in value over 30 days'],[l?money(l.price,r):'None',l?'last sale, '+ago(l.age):'recent sales'],[R.avg?money(R.avg,r):'None','plain average, no weighting']].map(f=>`<div><b>${f[0]}</b><span>${f[1]}</span></div>`).join('');
  const g=S.guide,n=$('note');n.textContent=S.sample?'These are made-up sales that show how the tool works. Search for a card or add sales to replace them.':R.on.length&&R.on.length<3?`Only ${R.on.length} sale${R.on.length>1?'s':''} behind this number, so treat it as rough.`:R.on.length&&S.grade===RAW&&R.cv?'This mixes every ungraded condition. Pick a condition to narrow it.':'';
- if(!S.sample&&R.rows.length&&!R.on.length&&R.cv)n.textContent=`${R.rows.length} sale${R.rows.length===1?'':'s'} found, but none ${isRaw(S.grade)?'say they are':'match'} ${gname(S.grade)}. Try another condition, or count some yourself in the list below.`;
+ if(!R.on.length&&R.rows.some(x=>!x.bad))n.textContent=`No ${gname(S.grade)} sales in the ${S.half<=S.look?'last '+HL[S.half].replace(/^1 /,''):'last '+S.look+' days'}. Slide to a longer velocity to see a value.`;
+ else if(!S.sample&&R.rows.length&&!R.on.length&&R.cv)n.textContent=`${R.rows.length} sale${R.rows.length===1?'':'s'} found, but none ${isRaw(S.grade)?'say they are':'match'} ${gname(S.grade)}. Try another condition, or count some yourself in the list below.`;
  if(!S.sample&&S.key&&!R.on.length&&!R.cv&&SITE[r])n.textContent=`Go to Home and tap Calculate value to look up ${isRaw(S.grade)?'raw':S.grade} sales.`;
  const cv=R.cv;const room=!!cv?.more&&R.T-dn(cv.oldest)<S.look;$('older').hidden=!room||R.enough;$('cover').textContent=cv&&!S.sample&&R.rows.length?`eBay sales looked up back to ${nice(dn(cv.oldest))}. Prices leave out shipping.`+(room&&R.enough?` That is enough for ${hl(S.half)}, so no more requests are needed.`:''):'';
  
  if(g&&g.region===r&&g.grade===S.grade){n.append(` For comparison, a published guide price is ${money(g.price,r)} (`);const a=document.createElement('a');a.href=g.url;a.target='_blank';a.rel='noopener';a.textContent=g.source||'source';a.style.color='var(--ink)';n.append(a,'). It is not part of the calculation.')}
- const span=Math.min(S.look,S.half),term=span===S.half?HL[span].replace(/^1 /,''):span+' days',vis=R.rows.filter(x=>x.age<=span),old=R.on.filter(x=>x.age>span).length,sh=all?vis:vis.slice(0,12);
- $('shown').textContent=R.rows.length?`Showing ${vis.length} sale${vis.length===1?'':'s'} from the last ${term}.`+(old?` ${old} older sale${old===1?' still counts':'s still count'} toward the value, each at less than half weight.`:''):'';
+ const span=Math.min(S.look,S.half),term=span===S.half?HL[span].replace(/^1 /,''):span+' days',vis=R.rows.filter(x=>x.w>0&&x.age<=S.look),sh=all?vis:vis.slice(0,12);
+ $('shown').textContent=R.rows.length?`Showing ${vis.length} sale${vis.length===1?'':'s'} from the last ${term}.`:'';
  $('sales').innerHTML=vis.length?`<table class="stack"><thead><tr><th>Date</th><th>Price</th><th>Counts</th><th>Platform</th><th>Listing</th><th></th></tr></thead><tbody>${sh.map(s=>`<tr class="${s.on?'':'off'}"><td class="n">${nice(s.n)}</td><td class="n${s.flag?' bad':''}"><b>${money(s.price,r)}</b></td><td class="n w">${s.on?pct(s.w):'0%'}</td><td class="p">${esc(s.platform)}</td><td class="t">${/^https:\/\//.test(s.url||'')?`<a href="${esc(s.url)}" target="_blank" rel="noopener">${esc(s.title||'Listing')}</a>`:esc(s.title||'No title')}${s.flag||s.why?`<span class="why${s.flag?' bad':''}">${esc(s.use===false?s.why:s.flag||s.why)}</span>`:''}</td><td class="a">${s.age>S.look?'':`<button data-t="${esc(s.id)}">${s.on?'Leave out':'Count it'}</button> `}<button data-d="${esc(s.id)}" aria-label="Delete this sale">Delete</button></td></tr>`).join('')}</tbody></table>${vis.length>sh.length?`<button id="more" style="margin-top:14px">Show all ${vis.length} sales</button>`:''}`:R.rows.length?'':`<p class="hint">No sales yet. Calculate a value to search for some, or add your own.</p>`;
  S.id=watched()?.id||null;$('save').textContent=S.id?'Update watchlist':'Add to watchlist';$('save').disabled=!col||S.sample||!R.v;
  draw();try{localStorage.setItem('valuator',JSON.stringify(S))}catch{}clearTimeout(stT);stT=setTimeout(stash,400)}
@@ -447,7 +451,7 @@ $('grade').onchange=e=>{S.grade=e.target.value;S.auto=true;$('saveMsg').textCont
 for(const k of['kRaw','kGraded'])$(k).onchange=()=>{const raw=$('kRaw').checked;if(raw===isRaw(S.grade))return;const was=S.grade;S.grade=S.other&&isRaw(S.other)===raw?S.other:raw?'NM':'PSA 10';S.other=was;S.auto=true;$('again').hidden=true;$('saveMsg').textContent='';render()};
 $('look').oninput=e=>{const v=Math.round(+e.target.value);if(v>=1&&v<=3650){S.look=S.lookBase=v;S.lookSet=true;render()}};$('look').onblur=()=>render();
 // sliding back to the card's own velocity hands the choice back to the app
-function slide(k){const h=STEPS[k];if(h===S.half)return;S.lookSet=false;S.auto=h===autoHalf(speed(S));S.half=h;/* long half-lives need a year of sales; shorter ones go back to the person's own limit */S.lookBase??=S.look;S.look=Math.max(S.lookBase,S.half>=180?365:1);render()}
+function slide(k){const h=STEPS[k];if(h===S.half)return;S.lookSet=false;S.auto=h===autoHalf(speed(S));S.half=h;/* long periods need a year of sales; shorter ones go back to the person's own limit */S.lookBase??=S.look;S.look=Math.max(S.lookBase,S.half>=180?365:1);render()}
 $('vel').oninput=e=>slide(+e.target.value);$('ticks').onclick=e=>{const t=e.target.closest('span');if(t)slide(+t.dataset.k)};
 $('addBtn').onclick=()=>open_($('add').hidden);$('again').onclick=()=>{S.auto=true;comps(false,true)};for(const k of['name','grade'])$(k).addEventListener('input',()=>$('again').hidden=true);$('redo').onclick=()=>{try{localStorage.setItem('valuator',JSON.stringify(S));localStorage.setItem('valuator-run',Date.now())}catch{}location.reload()};
 $('older').onclick=async()=>{if(await link())comps(true);else $('status').textContent=mcpFail({code:'server_not_connected'})};$('readBtn').onclick=()=>read($('paste').value);
