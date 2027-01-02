@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="en"><head><meta charset="utf-8">
 <title>Pokémon card valuator</title>
-<link rel="apple-touch-icon" href="icon.png"><link rel="icon" href="icon.png">
+<link rel="manifest" href="manifest.webmanifest"><link rel="apple-touch-icon" href="icon.png"><link rel="icon" href="icon.png">
 <meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="Card valuator"><meta name="apple-mobile-web-app-status-bar-style" content="black-translucent"><meta name="theme-color" content="#000000">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <style>
@@ -61,6 +61,9 @@ photo.json=async(_,o)=>{if(!o?.images)throw{code:'upstream_error'};let body;try{
 const KEY='valuator-watchlist';let subs=[];const load=()=>{try{return JSON.parse(localStorage.getItem(KEY))||{}}catch{return{}}},put=o=>{localStorage.setItem(KEY,JSON.stringify(o));subs.forEach(f=>f(snap()))},snap=()=>({docs:Object.entries(load()).map(([id,d])=>({id,data:()=>d}))});
 const db={collection:()=>({doc:id=>({set:async d=>{const o=load();o[id]=d;put(o)},delete:async()=>{const o=load();delete o[id];put(o)}}),onSnapshot:f=>{subs.push(f);f(snap())}})};
 const status=(async()=>{const r=await api('/api/status');return r.ok?r.json():{}})().catch(()=>({}));
+// Installed on a phone there is no refresh button: after a while in the background, load a newer version if there is one.
+const tag=()=>fetch(location.pathname,{method:'HEAD',cache:'no-cache'}).then(r=>r.ok?r.headers.get('etag'):null).catch(()=>null);let mine=tag(),left=0;
+document.addEventListener('visibilitychange',async()=>{if(document.hidden){left=Date.now();return}if(!left||Date.now()-left<6e5)return;const a=await mine,b=await tag();if(a&&b&&a!==b&&!document.hidden)location.reload();else if(!a)mine=Promise.resolve(b)});
 window.claude={use:async n=>n==='mcp'?mcp:n==='db'?db:n==='user'?{id:async()=>'me',isOwner:async()=>true}:n==='sample'?((await status).photo?photo:null):null};
 }
 </script>
